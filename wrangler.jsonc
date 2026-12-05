@@ -1,0 +1,13 @@
+// Static site on Cloudflare (Workers static assets). Deploy: `npx wrangler deploy` from this folder.
+// Default address: https://travel-planner.<your-account>.workers.dev
+// Custom domain: add the domain to your Cloudflare account, then uncomment "routes" (see README → Deploy).
+{
+  "name": "travel-planner",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": { "directory": "." }
+  ,"routes": [
+     { "pattern": "guzputdavidi.org", "custom_domain": true },
+     { "pattern": "www.guzputdavidi.org", "custom_domain": true }
+   ]
+}

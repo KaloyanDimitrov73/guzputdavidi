@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Гъз път да види!</title>
+  <meta name="description" content="Планиране на пътувания: маршрути по дни, визи, полети, транспорт, храна, настаняване и забележителности с актуални онлайн данни.">
+  <meta name="theme-color" content="#0b6e69">
+  <meta property="og:title" content="Гъз път да види!">
+  <meta property="og:description" content="Всичко за твоето пътуване!">
+  <meta property="og:image" content="img/logo.jpg">
+  <link rel="icon" type="image/png" href="img/favicon.png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="preload" as="image" href="img/bg/bg-09.webp" fetchpriority="high">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="style.css?v=2026-12-10">
+</head>
+<body>
+  <div class="bg-stage" aria-hidden="true"><div class="bg-layer"></div><div class="bg-layer"></div><div class="bg-shade"></div></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="./" aria-label="Гъз път да види!">
+        <img src="img/logo.webp" alt="" width="44" height="44">
+        <span class="brand-name" data-no-i18n id="brand-name">Гъз път да види!</span>
+      </a>
+      <nav class="lang" aria-label="Език / Language" data-no-i18n id="lang-switch"></nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap"><div class="hero-card hero-in">
+      <img class="hero-logo" src="img/logo.webp" alt="" width="132" height="132">
+      <div>
+        <h1 id="site-title" data-no-i18n>Гъз път да види!</h1>
+        <p class="tagline">Всичко за твоето пътуване!</p>
+        <p class="hero-sub">Маршрут по дни с визи, полети, транспорт, храна, настаняване и забележителности — от актуални онлайн данни и AI.</p>
+      </div>
+    </div></div>
+    <div class="wrap"><p id="offline" class="notice" hidden>Няма интернет връзка. Сайтът зарежда всички данни онлайн и не може да работи без връзка.</p></div>
+  </section>
+
+  <main class="wrap">
+    <form id="trip-form" class="card form-card" autocomplete="off" novalidate>
+      <h2 class="card-title">Планирайте пътуването си</h2>
+
+      <section class="step">
+        <h3 class="step-title"><span class="step-n">1</span>Маршрут</h3>
+        <div class="grid">
+          <label>Тръгване от (град или летище)
+            <input id="origin" required placeholder="напр. София (SOF)">
+          </label>
+          <label>Паспорт / лична карта
+            <select id="passport" required></select>
+          </label>
+        </div>
+        <label>Дестинации <small>една или повече държави, по реда на пътуване</small>
+          <span class="dest-picker">
+            <input id="dest-search" list="country-list" placeholder="Въведете държава и натиснете Enter">
+            <button type="button" id="dest-add" class="btn btn-secondary">Добави</button>
+          </span>
+        </label>
+        <datalist id="country-list"></datalist>
+        <ul id="dest-list" class="dest-list" aria-live="polite"></ul>
+      </section>
+
+      <section class="step">
+        <h3 class="step-title"><span class="step-n">2</span>Дати</h3>
+        <div class="grid">
+          <label>Дата на тръгване <input type="date" id="start" required></label>
+          <label>Дата на връщане <input type="date" id="end" required></label>
+          <label>Гъвкавост на датите
+            <select id="flex">
+              <option value="0">Точни дати</option>
+              <option value="1">± 1 ден</option>
+              <option value="3" selected>± 3 дни</option>
+              <option value="7">± 1 седмица</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="step">
+        <h3 class="step-title"><span class="step-n">3</span>Пътници <small>възрастта и статусът дават право на отстъпки</small></h3>
+        <div id="travellers" class="travellers"></div>
+        <button type="button" class="btn btn-ghost" id="add-traveller">+ Добави пътник</button>
+      </section>
+
+      <section class="step">
+        <h3 class="step-title"><span class="step-n">4</span>Предпочитания</h3>
+        <div class="grid">
+          <label>Ценови клас (полети, настаняване, храна)
+            <select id="budget">
+              <option value="budget">Икономичен / нискотарифен</option>
+              <option value="mid" selected>Среден</option>
+              <option value="lux">Скъп / бизнес</option>
+            </select>
+          </label>
+          <label>Темпо
+            <select id="pace">
+              <option value="relaxed">Спокойно (2 обекта на ден)</option>
+              <option value="balanced" selected>Балансирано (3 на ден)</option>
+              <option value="packed">Наситено (4 на ден)</option>
+            </select>
+          </label>
+          <label>Гид
+            <select id="tour">
+              <option value="none" selected>Без гид</option>
+              <option value="guide">Частен местен гид</option>
+              <option value="group">Организирана група / обиколка</option>
+            </select>
+          </label>
+        </div>
+
+        <details class="filters">
+          <summary>Забележителности, храна, настаняване, транспорт</summary>
+          <fieldset class="chips" id="sight-kinds"><legend>Видове забележителности</legend></fieldset>
+
+          <fieldset class="chips"><legend>Храна от</legend>
+            <label><input type="radio" name="food-mode" value="restaurants" checked><span>Ресторанти</span></label>
+            <label><input type="radio" name="food-mode" value="supermarkets"><span>Супермаркети</span></label>
+            <label><input type="radio" name="food-mode" value="both"><span>И двете (обяд от супермаркет)</span></label>
+          </fieldset>
+          <fieldset class="chips"><legend>Хранения</legend>
+            <label><input type="checkbox" name="meal" value="breakfast"><span>Закуска</span></label>
+            <label><input type="checkbox" name="meal" value="lunch" checked><span>Обяд</span></label>
+            <label><input type="checkbox" name="meal" value="dinner" checked><span>Вечеря</span></label>
+          </fieldset>
+          <fieldset class="chips"><legend>Ресторантите да са</legend>
+            <label><input type="radio" name="food-near" value="sights" checked><span>Близо до забележителностите</span></label>
+            <label><input type="radio" name="food-near" value="hotel"><span>Близо до хотела</span></label>
+          </fieldset>
+          <fieldset class="chips"><legend>Хранителни предпочитания</legend>
+            <label><input type="checkbox" name="pref" value="local" checked><span>Местна кухня</span></label>
+            <label><input type="checkbox" name="pref" value="vegetarian"><span>Вегетарианско</span></label>
+            <label><input type="checkbox" name="pref" value="vegan"><span>Веган</span></label>
+            <label><input type="checkbox" name="pref" value="halal"><span>Халал</span></label>
+            <label><input type="checkbox" name="pref" value="kosher"><span>Кошер</span></label>
+            <label><input type="checkbox" name="pref" value="gluten_free"><span>Без глутен</span></label>
+          </fieldset>
+          <fieldset class="chips"><legend>Настаняване (може повече от един вид)</legend>
+            <label><input type="checkbox" name="stay" value="hotel" checked><span>Хотел</span></label>
+            <label><input type="checkbox" name="stay" value="motel"><span>Мотел</span></label>
+            <label><input type="checkbox" name="stay" value="hostel"><span>Хостел</span></label>
+            <label><input type="checkbox" name="stay" value="guest_house" checked><span>Къща за гости / B&amp;B</span></label>
+            <label><input type="checkbox" name="stay" value="apartment"><span>Апартамент / Airbnb</span></label>
+          </fieldset>
+          <fieldset class="chips"><legend>Транспорт между градовете</legend>
+            <label><input type="radio" name="transport" value="public" checked><span>Обществен транспорт</span></label>
+            <label><input type="radio" name="transport" value="car"><span>Кола</span></label>
+            <label><input type="radio" name="transport" value="mixed"><span>И двете (сравнение)</span></label>
+          </fieldset>
+
+          <div id="car-opts" class="fuel-calc" hidden>
+            <h4 class="fuel-title">⛽ Калкулатор за гориво</h4>
+            <p class="hint">Оставете цената празна — ще се използват актуалните цени на горивата в държавите по маршрута.</p>
+            <div class="grid">
+              <label><span id="lbl-cons">Разход (л/100 км)</span> <input type="number" id="car-cons" step="0.1" min="1" max="30" inputmode="decimal" placeholder="напр. 6,5"></label>
+              <label><span id="lbl-tank">Резервоар (л)</span> <input type="number" id="car-tank" min="5" max="150" inputmode="numeric" placeholder="напр. 50"></label>
+              <label>Вид гориво
+                <select id="car-type">
+                  <option value="petrol">Бензин</option>
+                  <option value="diesel">Дизел</option>
+                  <option value="lpg">Газ (LPG / пропан-бутан)</option>
+                  <option value="cng">Метан (CNG)</option>
+                </select>
+              </label>
+              <label><span id="lbl-fuel">Цена на горивото (€/л)</span> <input type="number" id="car-fuel" step="0.01" min="0.2" max="5" inputmode="decimal" placeholder="автоматично"></label>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <div class="cta">
+        <button type="submit" class="btn btn-primary btn-lg" id="live-btn">Създай маршрут</button>
+        <button type="button" id="ai-btn" class="btn btn-accent btn-lg">✦ AI маршрут</button>
+        <p class="hint cta-hint">„Създай маршрут“ ползва отворени онлайн данни и при нужда ги допълва с AI. „AI маршрут“ започва от AI и проверява данните онлайн.</p>
+      </div>
+      <div id="progress" class="progress" hidden aria-live="polite"><span class="spinner" aria-hidden="true"></span><span id="status"></span></div>
+      <p id="form-error" class="error" role="alert"></p>
+    </form>
+
+    <div class="settings">
+      <details id="ai-settings" class="card card-sm">
+        <summary>⚙ AI настройки <small>по избор</small></summary>
+        <p class="hint">Работи и без ключ — безплатно, с дневен лимит. Със собствен API ключ е по-бързо, без лимит и с търсене в интернет. Ключът остава във вашия браузър.</p>
+        <div class="grid">
+          <label>Доставчик <select id="ai-provider"></select></label>
+          <label>Модел <input id="ai-model" spellcheck="false"></label>
+          <label>Собствен API ключ <input id="ai-key" type="password" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" id="ai-key-help"></p>
+        <label class="check"><input type="checkbox" id="ai-remember"> Запомни ключа на това устройство</label>
+        <label>Допълнителни изисквания
+          <textarea id="ai-notes" rows="3" placeholder="напр. Сутрешни полети с ръчен багаж, хотел с паркинг, бюджет до 1200 € на човек."></textarea>
+        </label>
+      </details>
+
+      <details id="img-settings" class="card card-sm">
+        <summary>🖼 Снимки <small>по избор</small></summary>
+        <p class="hint">Снимките идват от Google Images. Работи и без ключ; със собствен безплатен ключ няма общ лимит.</p>
+        <div class="grid">
+          <label>Услуга
+            <select id="img-provider">
+              <option value="site">Google Images чрез сайта</option>
+              <option value="serper">Serper.dev — собствен ключ</option>
+              <option value="google">Google Programmable Search — собствен ключ</option>
+              <option value="none">Без Google (само Openverse)</option>
+            </select>
+          </label>
+          <label>Собствен API ключ <input id="img-key" type="password" autocomplete="off" spellcheck="false"></label>
+          <label id="img-cx-wrap">Идентификатор на търсачката (cx) <input id="img-cx" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="hint" id="img-help"></p>
+        <label class="check"><input type="checkbox" id="img-remember"> Запомни на това устройство</label>
+      </details>
+    </div>
+
+    <section id="results" hidden></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Часовете и цените са ориентировъчни — потвърдете ги при резервация. Проверете визовия режим в сайта на Министерството на външните работи преди пътуване.</p>
+      <details class="sources"><summary>Източници на данни</summary>
+        <p>Уикипедия, Wikidata, Wikivoyage, OpenStreetMap, Openverse, Google Images, Transitous, OSRM, Open-Meteo, Nager.Date, ExchangeRate-API, Световна банка, MyMemory, EU Weekly Oil Bulletin (fuel-prices.eu), GlobalPetrolPrices, prix-carburants.gouv.fr, Passport Index.</p>
+      </details>
+      <p class="credit" data-no-i18n>Kaloyan Dimitrov, 2026</p>
+    </div>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    // Ако модулите не се заредят (напр. стари файлове в кеша на браузъра) — ясно съобщение вместо празни менюта.
+    window.addEventListener("load", () => setTimeout(() => {
+      if (document.querySelector("#passport option")) return;
+      const p = document.createElement("p");
+      p.className = "notice";
+      p.innerHTML = "<b>Сайтът не се зареди напълно / The site did not load completely.</b> Ctrl+Shift+R (Mac: Cmd+Shift+R).";
+      document.querySelector("main")?.prepend(p);
+    }, 2500));
+  </script>
+  <script type="module" src="js/main.js?v=2026-12-09"></script>
+</body>
+</html>

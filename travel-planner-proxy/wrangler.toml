@@ -1,0 +1,76 @@
+# Cloudflare Worker: прокси за Gemini + OpenRouter (безплатни AI маршрути) и Serper.dev (Google Images)
+# за сайта travel-planner. Ключовете НЕ се пишат тук — виж README.md (wrangler secret put).
+
+name = "travel-planner-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Публичен адрес: https://travel-planner-proxy.<акаунт>.workers.dev
+workers_dev = true
+
+# Нечувствителни настройки (видими в таблото на Cloudflare и в този файл).
+[vars]
+# Сайтове, от които прокси приема заявки (Origin), разделени със запетая, без "/" накрая.
+# Добавете публичния домейн на сайта, когато го качите.
+# Сменете guzputdavidi.org с вашия домейн.
+ALLOWED_ORIGINS = "http://127.0.0.1:8765,http://localhost:8765,https://travel-planner.roamroute.workers.dev,https://guzputdavidi.org,https://www.guzputdavidi.org"
+# Безплатна верига от модели за AI маршрута без собствен ключ — опитват се по ред; при лимит (429/402),
+# грешка или празен отговор → следващият. Доставчик без ключ/binding се пропуска.
+# Формати:
+#   gemini:<модел>            — GEMINI_KEY (aistudio.google.com/apikey, без включено плащане)
+#   groq:<модел>              — GROQ_KEY (console.groq.com, безплатен план без карта)
+#   cerebras:<модел>          — CEREBRAS_KEY (cloud.cerebras.ai, безплатен план без карта)
+#   mistral:<модел>           — MISTRAL_KEY (console.mistral.ai, план "Experiment")
+#   cf:@cf/<автор>/<модел>    — Cloudflare Workers AI, БЕЗ ключ (binding "AI" по-долу; ~10 000 neurons/ден безплатно)
+#   openrouter:<модел>:free   — OPENROUTER_KEY; ТРЯБВА да завършва на ":free" (иначе се пропуска). Последен в
+#                               веригата, защото при нулев/отрицателен баланс връща 402 дори за :free.
+# Имената на моделите се сменят — проверете списъците на доставчиците; невалиден модел просто се пропуска.
+AI_CHAIN = "gemini:gemini-3.8-flash,gemini:gemini-3.5-flash-lite,groq:llama-3.3-70b-versatile,cerebras:gpt-oss-120b,cf:@cf/openai/gpt-oss-120b,cf:@cf/meta/llama-3.3-70b-instruct-fp8-fast,openrouter:nvidia/nemotron-3.5-super-vl:free,openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"
+# Ред на източниците за снимки (/images); източник без ключ се пропуска.
+IMG_CHAIN = "serper,unsplash,pixabay"
+# Google Search в Gemini НЕ е наличен в безплатния план. Сменете на "true" само ако включите плащане в Google AI Studio.
+GEMINI_SEARCH = "false"
+GEMINI_MAX_TOKENS = "65536"
+# По-малко „мислене“ при Gemini 3 = по-бързи и по-евтини отговори ("low" | "medium" | "high"; празно = по подразбиране на модела).
+# Ако моделът не поддържа настройката, проксито повтаря заявката без нея.
+GEMINI_THINKING = "low"
+# По-малък max_tokens = по-малко 402 от OpenRouter и по-малко изразходван безплатен лимит.
+OR_MAX_TOKENS = "16000"
+# Таван за Groq / Cerebras / Mistral / Workers AI.
+FREE_MAX_TOKENS = "8192"
+
+# Cloudflare Workers AI — без API ключ. На безплатния план Workers над дневния лимит заявките дават грешка, без такса.
+# (При `wrangler dev` binding-ът се изпълнява в облака на Cloudflare — нужен е `npx wrangler login`.)
+[ai]
+binding = "AI"
+
+# Ограничение на заявките по IP (вграденият Rate Limiting на Workers).
+# period трябва да е 10 или 60 секунди; namespace_id е произволно цяло число, уникално за акаунта.
+[[ratelimits]]
+name = "AI_LIMITER"
+namespace_id = "1001"
+simple = { limit = 6, period = 60 }
+
+[[ratelimits]]
+name = "IMG_LIMITER"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+
+# Общ кеш на резултатите от търсене на снимки (Workers KV, безплатен план: 100 000 четения и 1 000 записа/ден;
+# над лимита записът просто не се прави — без такса). Една и съща заявка харчи кредит на Serper само веднъж.
+[[kv_namespaces]]
+binding = "IMG_CACHE"
+id = "a4ba8bd162874ce9a7cb8e1f4385d670"
+
+# Тайни (задават се с `npx wrangler secret put …`, НЕ тук):
+#   GEMINI_KEY      (безплатен ключ от aistudio.google.com/apikey)
+#   GROQ_KEY, CEREBRAS_KEY, MISTRAL_KEY   (по избор — безплатни планове без карта)
+#   OPENROUTER_KEY
+#   SERPER_KEY
+#   UNSPLASH_KEY    (по избор — Access Key от unsplash.com/developers, безплатно)
+#   PIXABAY_KEY     (по избор — ключ от pixabay.com/api/docs, безплатно)
+# За локален `wrangler dev` — във файла .dev.vars (не се споделя, виж .gitignore).
+
+[[routes]]
+pattern = "api.guzputdavidi.org"
+custom_domain = true

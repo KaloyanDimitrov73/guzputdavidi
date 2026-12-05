@@ -1,0 +1,17 @@
+# Files that must NOT be uploaded as public static assets (Cloudflare Workers static assets).
+README.md
+LICENSE
+SECURITY.md
+wrangler.jsonc
+.assetsignore
+.gitignore
+.wrangler
+.git
+.github
+.dev.vars*
+.env*
+proxy
+travel-planner-proxy
+images-original
+*.txt
+node_modules
