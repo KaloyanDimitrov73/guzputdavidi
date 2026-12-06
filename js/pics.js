@@ -3,8 +3,8 @@
 //   2) резултатите от Google Images — чрез сайта (проксито: общ кеш → Serper.dev → Unsplash → Pixabay, по подразбиране), със собствен ключ за Serper.dev
 //      (препоръчително) или Google Programmable Search; снимките от сайта на самия обект са първи;
 //   3) Openverse (Flickr и други колекции), с изключени Wikimedia източници — при „none“ или изчерпана квота.
-import { fetchJSON, enc, esc, googleImages, hostOf, isWikimedia, PROXY, t } from "./util.js?v=2026-12-09";
-import { LANG } from "./i18n.js?v=2026-12-09";
+import { fetchJSON, enc, esc, googleImages, hostOf, isWikimedia, PROXY, t } from "./util.js?v=2026-12-11";
+import { LANG } from "./i18n.js?v=2026-12-11";
 
 // provider: "site" (проксито на сайта) | "serper" (собствен ключ; без ключ → проксито) | "google" | "none"
 export const IMG = { provider: "site", key: "", cx: "" };

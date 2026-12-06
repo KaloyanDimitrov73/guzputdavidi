@@ -1,4 +1,4 @@
-import { t, LANG, locale } from "./i18n.js?v=2026-12-09";
+import { t, LANG, locale } from "./i18n.js?v=2026-12-11";
 export { t };
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

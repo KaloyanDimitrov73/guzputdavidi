@@ -1,13 +1,13 @@
-import { loadLang, translateDom, t, LANG, LANGS, setLang, locale } from "./i18n.js?v=2026-12-09";
-import { $, esc, countryName, enCountry, isoDate, addDays, parseDate } from "./util.js?v=2026-12-09";
-import { SIGHT_KIND_BG, wvPage, parseCities } from "./wikivoyage.js?v=2026-12-09";
-import { cityLabels, fuelSpec } from "./live.js?v=2026-12-09";
-import { buildLivePlan } from "./planner.js?v=2026-12-09";
-import { buildAIPlan, PROVIDERS, askAI, SITE_MODEL, SITE_MODEL_LABEL } from "./ai.js?v=2026-12-09";
-import { verifyPlan, aiVerify, openGaps, liveGaps, aiFillLive, markManual } from "./verify.js?v=2026-12-09";
-import { renderPlan } from "./render.js?v=2026-12-09";
-import { setImageSearch } from "./pics.js?v=2026-12-09";
-import { startBackground } from "./bg.js?v=2026-12-09";
+import { loadLang, translateDom, t, LANG, LANGS, setLang, locale } from "./i18n.js?v=2026-12-11";
+import { $, esc, countryName, enCountry, isoDate, addDays, parseDate } from "./util.js?v=2026-12-11";
+import { SIGHT_KIND_BG, wvPage, parseCities } from "./wikivoyage.js?v=2026-12-11";
+import { cityLabels, fuelSpec } from "./live.js?v=2026-12-11";
+import { buildLivePlan } from "./planner.js?v=2026-12-11";
+import { buildAIPlan, PROVIDERS, askAI, SITE_MODEL, SITE_MODEL_LABEL } from "./ai.js?v=2026-12-11";
+import { verifyPlan, aiVerify, openGaps, liveGaps, aiFillLive, markManual } from "./verify.js?v=2026-12-11";
+import { renderPlan } from "./render.js?v=2026-12-11";
+import { setImageSearch } from "./pics.js?v=2026-12-11";
+import { startBackground } from "./bg.js?v=2026-12-11";
 
 const ISO = "AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG KP MK NO OM PK PW PS PA PG PY PE PH PL PT PR QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VE VN YE ZM ZW".split(" ");
 let countries, byName;

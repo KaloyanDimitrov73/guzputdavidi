@@ -1,4 +1,4 @@
-import { fetchJSON, enc } from "./util.js?v=2026-12-09";
+import { fetchJSON, enc } from "./util.js?v=2026-12-11";
 
 const API = "https://en.wikivoyage.org/w/api.php";
 const LISTING_TYPES = ["see", "do", "eat", "drink", "sleep", "buy", "go", "listing", "marker"];

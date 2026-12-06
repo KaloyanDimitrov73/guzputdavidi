@@ -1,12 +1,12 @@
-import { $, esc, t, fmtDate, fmtTime, fmtDur, linkList, ext, isWikimedia, locText, countryName, enCountry, parseDate, FX, CURR, money, fmtAmt, fromEUR, picsHtml, googleSearch, gmapsSearch, THIS_YEAR, INFL } from "./util.js?v=2026-12-09";
-import { LANG, locale } from "./i18n.js?v=2026-12-09";
-import { financeReport } from "./report.js?v=2026-12-09";
-import { hydratePics } from "./pics.js?v=2026-12-09";
-import { SIGHT_KIND_BG } from "./wikivoyage.js?v=2026-12-09";
-import { renderMap, openMore } from "./map.js?v=2026-12-09";
-import { modeBg } from "./planner.js?v=2026-12-09";
-import { EU_EEA_CH, fuelSpec } from "./live.js?v=2026-12-09";
-import { verifyHtml, verifySummary, priceCell } from "./verify.js?v=2026-12-09";
+import { $, esc, t, fmtDate, fmtTime, fmtDur, linkList, ext, isWikimedia, locText, countryName, enCountry, parseDate, FX, CURR, money, fmtAmt, fromEUR, picsHtml, googleSearch, gmapsSearch, THIS_YEAR, INFL } from "./util.js?v=2026-12-11";
+import { LANG, locale } from "./i18n.js?v=2026-12-11";
+import { financeReport } from "./report.js?v=2026-12-11";
+import { hydratePics } from "./pics.js?v=2026-12-11";
+import { SIGHT_KIND_BG } from "./wikivoyage.js?v=2026-12-11";
+import { renderMap, openMore } from "./map.js?v=2026-12-11";
+import { modeBg } from "./planner.js?v=2026-12-11";
+import { EU_EEA_CH, fuelSpec } from "./live.js?v=2026-12-11";
+import { verifyHtml, verifySummary, priceCell } from "./verify.js?v=2026-12-11";
 
 // Българските текстове са ключове за превода — t() се вика при показване.
 const KIND_BG = { flight: "полет", transit: "транспорт", car: "кола", sight: "забележителност", food: "храна", stay: "настаняване", tour: "гид/тур", free: "свободно" };
@@ -201,6 +201,27 @@ function priceHtml(it, code) {
   return parts.length ? `<div class="price">💶 ${parts.join(" · ")}</div>` : "";
 }
 
+// Статус на полета в програмата — същите данни като в „Полети“ + онлайн проверката по линиите на летищата.
+function routeCheckHtml(rc) {
+  if (!rc) return "";
+  if (rc.status === "ok") return `<div class="vf vf-ok">✓ ${esc(t("Авиокомпанията лети по тази линия (таблици с линии на летищата, Уикипедия)."))}</div>`;
+  if (rc.status === "other") {
+    const bad = rc.legs.filter((l) => l.status !== "ok");
+    return `<div class="vf vf-miss">⚠ ${esc(t("Не е потвърдено онлайн — проверете полета преди резервация."))}${bad.map((l) => `<br><small>${esc(l.from)} → ${esc(l.to)}: ${l.airlines?.length
+      ? `${esc(t("по тази линия летят:"))} ${l.airlines.map((a) => ext(a.url, a.name)).join(", ")}`
+      : esc(t("няма директна линия в таблиците на летището"))}</small>`).join("")}</div>`;
+  }
+  return `<div class="vf vf-miss">${esc(t("Линията не може да се провери онлайн — проверете в търсачките."))}</div>`;
+}
+function flightStatusHtml(it) {
+  if (it.flightStatus === "none") return `<div class="vf vf-closed">⚠ ${esc(t("Не е намерен полет за тази отсечка — не е показан измислен полет."))}</div>`;
+  if (it.flightStatus === "unlisted") return `<div class="vf vf-miss">⚠ ${esc(t("Този полет го няма в списъка с полети — не е потвърден."))}</div>`;
+  if (it.flightStatus === "direct") return `<div class="vf vf-ok">✓ ${esc(t("Директна линия — потвърдена от таблиците с линии на летищата (Уикипедия)."))}</div>`;
+  if (it.flightStatus === "connection") return it.seg ? "" : `<div class="vf vf-ok">✓ ${esc(t("Връзка с прекачване — двете линии са потвърдени от таблиците на летищата (Уикипедия)."))}</div>`;
+  if (it.flightStatus === "ai") return it.seg ? "" : routeCheckHtml(it.opt?.routeCheck);
+  return "";
+}
+
 function seqHtml(it) {
   if (!it.seq) return "";
   const local = it.lseq ?? it.seq;
@@ -215,13 +236,14 @@ function itemHtml(it, code, city) {
       <span class="tag">${esc(t(KIND_BG[it.kind] || it.kind))}</span>${it.fromAI ? '<span class="tag ai" title="AI">✦ AI</span>' : ""}<b>${esc(it.title)}</b>${it.sightKind ? ` <small class="note">${esc(t(SIGHT_KIND_BG[it.sightKind] || ""))}</small>` : ""}
       ${pics ? `<div class="slot-pics">${pics}</div>` : ""}
       ${it.place ? `<div class="note">📍 ${esc(it.place)}</div>` : ""}
+      ${it.kind === "flight" ? flightStatusHtml(it) : ""}
       ${it.hours ? `<div class="note">🕘 ${esc(locText(it.hours))}</div>` : ""}
       ${priceHtml(it, code)}
       ${it.verify ? verifyHtml(it, it.nameLocal || cleanTitle(it), city, it.kind, state.plan) : ""}
       ${it.discount?.length ? `<div class="discount">🏷 ${it.discount.map((x) => esc(locText(x))).join("<br>")}</div>` : ""}
       ${it.desc ? `<div class="desc">${esc(it.desc)}</div>` : ""}
       ${it.note ? `<div class="note">${esc(it.note)}</div>` : ""}
-      <div class="mini-links">${it.url ? `${ext(it.url, it.kind === "sight" ? t("Официален сайт") : t("Сайт"))} · ` : ""}${(it.links || []).map((l) => ext(l.url, l.label)).join(" · ")}${["sight", "food", "stay"].includes(it.kind) && !it.free && !it.logistic ? ` · <button type="button" class="btn-link" ${moreAttr(it)}>${esc(t("Повече ▸"))}</button>` : ""}</div>
+      <div class="mini-links">${it.url ? `${ext(it.url, it.kind === "sight" ? t("Официален сайт") : t("Сайт"))} · ` : ""}${(it.links || []).map((l) => ext(l.url, l.label)).join(" · ")}${["sight", "food", "stay"].includes(it.kind) && !it.free && !it.logistic ? ` · <button type="button" class="btn-link" ${moreAttr(it)}>${esc(t("Повече ▸"))}</button>` : ""}${it.kind === "flight" && !it.seg ? `${it.url || it.links?.length ? " · " : ""}<button type="button" class="btn-link" data-goto="flights">${esc(t("Всички варианти в „Полети“ ▸"))}</button>` : ""}</div>
     </div></div>`;
 }
 
@@ -287,7 +309,7 @@ function flightsPanel(plan) {
       </div>
       ${connectionsHtml(fl, f)}
       ${fl.options?.length ? `<table class="tbl"><thead><tr><th>${esc(t("Авиокомпания"))}</th><th>${esc(t("Полет"))}</th><th>${esc(t("Излита"))}</th><th>${esc(t("Каца"))}</th><th>${esc(t("Цена"))}</th><th></th></tr></thead><tbody>
-        ${fl.options.map((o) => `${o.segments?.length > 1 ? `<tr><td colspan="6">${segsTable(o.segments.map((sg) => ({ from: sg.from_iata, to: sg.to_iata, fromName: sg.from_airport, toName: sg.to_airport, date: sg.dep_date || fl.date, dep: toMinsSafe(sg.dep), arr: toMinsSafe(sg.arr) + (sg.arr_date && sg.dep_date && sg.arr_date > sg.dep_date ? 1440 : 0), airlines: [{ name: `${sg.airline || ""} ${sg.flight_no || ""}`.trim(), url: o.url }] })), fl.code)}</td></tr>` : ""}<tr><td>${esc(o.airline)}</td><td>${esc(o.flight_no || "")}</td><td>${esc(o.dep || "")}</td><td>${esc(o.arr || "")}</td><td>${priceCell(o, fl.code, fl.links)}</td><td>${ext(o.url, t("резервация"))}</td></tr>${o.notes ? `<tr><td colspan="6" class="note">${esc(o.notes)}</td></tr>` : ""}`).join("")}
+        ${fl.options.map((o) => `${o.segments?.length > 1 ? `<tr><td colspan="6">${segsTable(o.segments.map((sg) => ({ from: sg.from_iata, to: sg.to_iata, fromName: sg.from_airport, toName: sg.to_airport, date: sg.dep_date || fl.date, dep: toMinsSafe(sg.dep), arr: toMinsSafe(sg.arr) + (sg.arr_date && sg.dep_date && sg.arr_date > sg.dep_date ? 1440 : 0), airlines: [{ name: `${sg.airline || ""} ${sg.flight_no || ""}`.trim(), url: o.url }] })), fl.code)}</td></tr>` : ""}<tr><td>${esc(o.airline)}</td><td>${esc(o.flight_no || "")}</td><td>${esc(o.dep || "")}</td><td>${esc(o.arr || "")}</td><td>${priceCell(o, fl.code, fl.links)}</td><td>${ext(o.url, t("резервация"))}</td></tr>${o.notes ? `<tr><td colspan="6" class="note">${esc(o.notes)}</td></tr>` : ""}${o.routeCheck ? `<tr><td colspan="6">${routeCheckHtml(o.routeCheck)}</td></tr>` : ""}`).join("")}
         </tbody></table>` : ""}
       ${fl.airlines?.length && !(fl.connections?.length && !fl.routeAware) ? `<h4>${esc(fl.routeAware ? t("Авиокомпании по тази линия{from} (по данни от Уикипедия)", { from: fl.viaAirport ? t(" от {iata}", { iata: fl.viaAirport.iata }) : "" }) : t("Авиокомпании (общ списък — няма данни за линията)"))}</h4>
         <ul class="links">${fl.airlines.map((a) => `<li><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.name)}</a> <small>${esc(a.lowCost ? t("нискотарифна") : t("традиционна"))}${a.seasonal ? esc(t(", сезонна")) : ""}</small></li>`).join("")}</ul>` : ""}
@@ -304,7 +326,8 @@ function segsTable(segs) {
       <td>${sg.min ? `≈ ${esc(hmin(sg.min))}` : ""}</td><td>${(sg.airlines || []).map((a) => `${ext(a.url, a.name)}${a.lowCost ? ` <small>${esc(t("нискотарифна"))}</small>` : ""}`).join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
 }
 function connectionsHtml(fl, f) {
-  if (!fl.connections?.length) return fl.routeAware === false && fl.fromAirports?.length ? `<p class="note">${esc(t("Не е намерен директен полет, нито връзка през голямо летище-хъб — вижте търсачките по-долу."))}</p>` : "";
+  if (!fl.connections?.length && fl.routeAware === undefined && !fl.options?.length) return `<div class="vf vf-closed">⚠ ${esc(t("Не е намерен конкретен проверим полет за тази дата — затова не е показан полет. Проверете в търсачките по-долу."))}</div>`;
+  if (!fl.connections?.length) return fl.routeAware === false && fl.fromAirports?.length ? `<div class="vf vf-closed">⚠ ${esc(t("Не е намерен директен полет, нито връзка през голямо летище-хъб — вижте търсачките по-долу."))}</div>` : "";
   return `<div class="notice"><b>${esc(t("Няма директен полет — варианти с прекачване"))}</b> ${esc(t("(по таблиците с линии на летищата в Уикипедия; {order}). Часовете са примерни, по местно време на всяко летище.", { order: f.budget === "budget" ? t("най-евтините първо") : t("най-кратките първо") }))}</div>` +
     fl.connections.map((c, i) => `<div class="conn${i === 0 ? " main" : ""}"><h4>${i === 0 ? `<span class="badge">${esc(t("в програмата"))}</span> ` : ""}${esc(t("Вариант {n}: през {hub} ({iata})", { n: i + 1, hub: c.hub.name, iata: c.hub.iata }))}</h4>
       ${segsTable(c.segs)}

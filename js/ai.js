@@ -1,7 +1,7 @@
-import { countryName, enCountry, toMins, fetchJSON, parseDate, addDays, isoDate, CURR, priceNow, THIS_YEAR, PROXY } from "./util.js?v=2026-12-09";
-import { t, LANG, langName } from "./i18n.js?v=2026-12-09";
-import { loadFX, countryInfo, loadInflation, fuelPricesFor, fuelFor, fuelSpec } from "./live.js?v=2026-12-09";
-import { flightSearchLinks, stayLinks, placeLinks, tourLinks, foodLinks, itineraryRefs, carRentalLinks, transitLinks, travellerReports, localTransportLinks } from "./links.js?v=2026-12-09";
+import { countryName, enCountry, toMins, fetchJSON, parseDate, addDays, isoDate, CURR, priceNow, THIS_YEAR, PROXY } from "./util.js?v=2026-12-11";
+import { t, LANG, langName } from "./i18n.js?v=2026-12-11";
+import { loadFX, countryInfo, loadInflation, fuelPricesFor, fuelFor, fuelSpec, routeCheck, airlineMatch } from "./live.js?v=2026-12-11";
+import { flightSearchLinks, stayLinks, placeLinks, tourLinks, foodLinks, itineraryRefs, carRentalLinks, transitLinks, travellerReports, localTransportLinks } from "./links.js?v=2026-12-11";
 
 export const PROVIDERS = {
   anthropic: { label: "Anthropic Claude", model: "claude-opus-5-5", keyHint: "sk-ant-…", keyUrl: "https://console.anthropic.com/settings/keys" },
@@ -58,7 +58,7 @@ Use web search (if available) to check CURRENT data, sources in this order:
 - Hotels with prices (per person/night and total incl. taxes), restaurants/supermarkets matching the dietary preferences, guides and organised tours.
 Prices: give them in the LOCAL currency ("price_local" + "price_currency") and in EUR ("price_eur"). If a price is from a past year, put the year in "price_year" and an inflation-adjusted estimate for today in "price_eur". Never invent prices — if you cannot verify one, leave it null, say so in "price_note" and "warnings".
 Verifiability: for every place (sight, restaurant, hotel) give "name_local" (original name as on Google Maps), "source_url" (where price/hours come from) and "confidence": "high" only if you verified price and opening hours in a current source and the place is open on that date; "low" if not verified.
-Flights: if there is no direct flight, give full connections (e.g. Sofia → Istanbul → Beijing) — each leg in "segments" with date, departure and arrival time (local) and flight number; the same for the return. "out" and "back" are mandatory when the distance requires flying.
+Flights: NEVER invent flights, flight numbers or times. List only flights you actually found (airline/airport website or a flight search) and put that page in "url"; if you cannot find a real flight for a leg, keep the leg with "options": []. The "flight" items in "days" must be exactly the first option of "flights" (same airline, flight number, times). If there is no direct flight, give full connections (e.g. Sofia → Istanbul → Beijing) — each leg in "segments" with date, departure and arrival time (local) and flight number; the same for the return. "out" and "back" are mandatory when the distance requires flying.
 Price class: order EVERY list (flights, stays, restaurants, transport, tours, sights) so the first suggestions match the chosen class — budget: cheapest first; mid: mid-range; lux: luxury/business first.
 Images ("image_url"): direct link to an image from the official site or Google Images results — NOT Wikimedia Commons/Wikipedia.
 Write ALL human-readable text in ${L} (titles, descriptions, notes, opening hours, discounts, warnings, city names); the original name only in "name_local". Give lat/lon for every place. Cover EVERY day from the departure date to the return date inclusive ("days" has EXACTLY one element per date listed in the request), with times for everything. Do not shorten or summarise days. "stays" covers all nights.
@@ -477,6 +477,7 @@ export async function buildAIPlan(f, provider, key, model, onStatus) {
   plan.compliance = issues;
   const left = want.filter((d) => !plan.days.some((x) => x.date === d));
   if (left.length) plan.warnings.push(t("AI не върна програма за: {list}.", { list: left.join(", ") }));
+  await checkAIFlights(plan, onStatus).catch((e) => plan.warnings.push(t("Проверка на полетите: {m}", { m: e.message })));
   return plan;
 }
 
@@ -551,5 +552,95 @@ function normalize(j, f, fuel = {}) {
   plan.tours = plan.stops.map((s) => ({ city: s.city.name, links: tourLinks(s.city.page, s.from, s.to, f.tour, s.code, f.budget, enCountry(s.code), adults, s.city.name) }));
   plan.foodLinks = plan.stops.map((s) => ({ city: s.city.name, links: foodLinks(s.city.page, f.food.prefs, s.code, f.budget) }));
   plan.refs = j.references || [];
+  syncFlightItems(plan);
   return plan;
+}
+
+// ---- Полетите в „Програма и карта“ = същите данни като в „Полети“ ----
+// Полетите, които AI е вписал в дните, се заменят с първия вариант от списъка с полети (сегменти, прекачване, часове, цена).
+// Ако за отсечката няма намерен полет — това се казва изрично (без измислен полет). Полет в програмата, който го няма
+// в списъка, се отбелязва като непотвърден.
+function flightProgramItems(fl, prev) {
+  const o = fl.options?.[0];
+  const day0 = parseDate(fl.date);
+  const at = (date, hm) => { const m = toMins(hm); if (m == null) return null; const dd = date ? Math.round((parseDate(date) - day0) / 864e5) : 0; return m + 1440 * Math.max(0, dd || 0); };
+  const fromI = fl.fromAirports[0]?.iata || fl.fromLabel || "?", toI = fl.toAirports[0]?.iata || fl.toAirports[0]?.name || "?";
+  const place = `${fl.fromAirports[0]?.name || fl.fromLabel || fromI} → ${fl.toAirports[0]?.name || toI}`;
+  const ll = { lat: fl.toAirports[0]?.lat, lon: fl.toAirports[0]?.lon };
+  if (!o) return [{ time: prev?.time ?? (fl.dir === "back" ? 16 * 60 : 8 * 60), end: prev?.end ?? null, kind: "flight", flightStatus: "none", fl, ...ll,
+    title: t("Полет {from} → {to} — не е намерен в данните", { from: fromI, to: toI }), place,
+    note: t("Не е намерен конкретен проверим полет за тази дата — затова тук не е показан полет. Проверете в търсачките дали и как може да се лети."), links: fl.links.slice(0, 3) }];
+  // цената идва от варианта (проверката може да я допълни по-късно) — getter, за да е винаги актуална
+  const priced = (item) => Object.defineProperty(item, "priceEur", { get: () => num(o.price_eur), set: (v) => { o.price_eur = v; }, enumerable: true, configurable: true });
+  const airline = (a, n) => [a, n].filter(Boolean).join(" ").trim();
+  const firstLinks = [o.url && { label: o.airline || t("Авиокомпания"), url: o.url }, ...fl.links.slice(0, 2)].filter(Boolean);
+  const segs = (o.segments || []).filter((sg) => sg.from_iata || sg.to_iata);
+  if (segs.length > 1) {
+    const out = [];
+    segs.forEach((sg, i) => {
+      const dep = at(sg.dep_date || fl.date, sg.dep) ?? (out.at(-1)?.end ?? 8 * 60);
+      let arr = at(sg.arr_date || sg.dep_date || fl.date, sg.arr);
+      if (arr != null && arr < dep) arr += 1440;
+      const item = { time: dep, end: arr, kind: "flight", flightStatus: "ai", opt: o, seg: i, fl, fromAI: true, inTicket: i > 0,
+        title: t("Полет {i}/{n}: {from} → {to}", { i: i + 1, n: segs.length, from: sg.from_iata || "?", to: sg.to_iata || "?" }),
+        place: `${sg.from_airport || sg.from_iata || ""} → ${sg.to_airport || sg.to_iata || ""}`,
+        note: [airline(sg.airline || o.airline, sg.flight_no), i === 0 ? o.notes : ""].filter(Boolean).join(" · "),
+        priceText: i === 0 ? t("цена на целия билет") : t("включено в билета (отсечка 1)"), links: i === 0 ? firstLinks : [] };
+      out.push(i === 0 ? priced(item) : item);
+      const next = segs[i + 1];
+      if (next && arr != null) {
+        const nd = at(next.dep_date || next.arr_date || sg.arr_date || fl.date, next.dep);
+        const ndep = nd != null && nd < arr ? nd + 1440 : nd;
+        out.push({ time: arr, end: ndep, kind: "transit", inTicket: true, fromAI: true, place: sg.to_airport || sg.to_iata || "",
+          title: ndep != null ? t("Прекачване в {hub} ({h} ч {m} мин)", { hub: sg.to_iata || "?", h: Math.floor((ndep - arr) / 60), m: (ndep - arr) % 60 }) : t("Прекачване в {hub}", { hub: sg.to_iata || "?" }),
+          note: t("Проверете дали багажът е чекиран до крайната дестинация и дали е нужна транзитна виза.") });
+      }
+    });
+    return out;
+  }
+  const dep = at(fl.date, o.dep) ?? prev?.time ?? 8 * 60;
+  let arr = at(fl.date, o.arr);
+  if (arr != null && arr < dep) arr += 1440;
+  return [priced({ time: dep, end: arr, kind: "flight", flightStatus: "ai", opt: o, seg: 0, fl, fromAI: true, ...ll,
+    title: t("Полет {from} → {to}", { from: segs[0]?.from_iata || fromI, to: segs[0]?.to_iata || toI }), place,
+    note: [airline(o.airline, o.flight_no), o.notes].filter(Boolean).join(" · "), priceText: o.tier ? t("клас: {c}", { c: o.tier }) : "", links: firstLinks })];
+}
+function syncFlightItems(plan) {
+  const byDate = new Map();
+  for (const fl of plan.flights || []) if (fl.date) (byDate.get(fl.date) || byDate.set(fl.date, []).get(fl.date)).push(fl);
+  for (const d of plan.days) {
+    const legs = byDate.get(d.date);
+    if (!legs) {
+      // полет в програмата, който го няма в списъка с полети → не е потвърден
+      d.items.filter((it) => it.kind === "flight").forEach((it) => { it.flightStatus = "unlisted"; it.fromAI = true; });
+      continue;
+    }
+    const prev = d.items.filter((it) => it.kind === "flight");
+    d.items = [...d.items.filter((it) => it.kind !== "flight"), ...legs.flatMap((fl, i) => flightProgramItems(fl, prev[i]))].sort((a, b) => a.time - b.time);
+  }
+}
+
+// Онлайн проверка на полетите от AI: лети ли авиокомпанията по тази линия според таблиците с линии на летищата
+// (Уикипедия) — за всеки сегмент на първите 3 варианта. Резултат в o.routeCheck: ok | other | unknown.
+export async function checkAIFlights(plan, onStatus = () => {}) {
+  const jobs = [];
+  for (const fl of plan.flights || []) for (const o of (fl.options || []).slice(0, 3)) {
+    const segs = (o.segments || []).filter((sg) => sg.from_iata && sg.to_iata);
+    const legs = segs.length ? segs.map((sg) => ({ from: { iata: sg.from_iata }, to: { iata: sg.to_iata }, airline: sg.airline || o.airline }))
+      : [{ from: { iata: fl.fromAirports[0]?.iata, lat: fl.fromAirports[0]?.lat, lon: fl.fromAirports[0]?.lon }, to: { iata: fl.toAirports[0]?.iata, lat: fl.toAirports[0]?.lat, lon: fl.toAirports[0]?.lon }, airline: o.airline }];
+    jobs.push({ o, legs });
+  }
+  if (!jobs.length) return;
+  onStatus(t("Проверка на полетите по линиите на летищата (Уикипедия)…"));
+  // една по една — Wikidata/Уикипедия връщат грешки при много паралелни заявки; повтарящите се линии се помнят
+  for (const { o, legs } of jobs) {
+    const res = [];
+    for (const lg of legs) res.push(await (async () => {
+      const r = await routeCheck(lg.from, lg.to).catch(() => null);
+      if (!r) return { status: "unknown", from: lg.from.iata, to: lg.to.iata };
+      const hit = airlineMatch(lg.airline, r.airlines);
+      return { status: hit ? "ok" : r.airlines.length ? "other" : "none", from: r.from.iata, to: r.to.iata, airline: lg.airline, airlines: r.airlines.slice(0, 6) };
+    })());
+    o.routeCheck = { status: res.every((x) => x.status === "ok") ? "ok" : res.some((x) => x.status === "other" || x.status === "none") ? "other" : "unknown", legs: res };
+  }
 }

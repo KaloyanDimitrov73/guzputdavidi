@@ -1,11 +1,11 @@
 // Проверка на AI маршрути: намира липсващи или съмнителни данни (цени, работно време, дали обектът работи),
 // търси онлайн САМО тях (Wikivoyage, OpenStreetMap, Wikidata; по избор — целева AI заявка с уеб търсене)
 // и ги заменя, когато има надежден източник. Иначе отбелязва „Липсва надеждна информация“ с контакти за ръчна проверка.
-import { bgText, fetchJSON, politeNominatim, enc, esc, ext, parsePrice, priceNow, toEUR, THIS_YEAR, parseDate, money, googleSearch, gmapsSearch, haversineKm, toMins, enCountry } from "./util.js?v=2026-12-09";
-import { t, LANG, langName, locale } from "./i18n.js?v=2026-12-09";
-import { placeLinks } from "./links.js?v=2026-12-09";
-import { overpass, geocode } from "./live.js?v=2026-12-09";
-import { wvPage, wvSearch, parseListings, parseDistricts, closedDays, wvUrl } from "./wikivoyage.js?v=2026-12-09";
+import { bgText, fetchJSON, politeNominatim, enc, esc, ext, parsePrice, priceNow, toEUR, THIS_YEAR, parseDate, money, googleSearch, gmapsSearch, haversineKm, toMins, enCountry } from "./util.js?v=2026-12-11";
+import { t, LANG, langName, locale } from "./i18n.js?v=2026-12-11";
+import { placeLinks } from "./links.js?v=2026-12-11";
+import { overpass, geocode } from "./live.js?v=2026-12-11";
+import { wvPage, wvSearch, parseListings, parseDistricts, closedDays, wvUrl } from "./wikivoyage.js?v=2026-12-11";
 
 const PRICED = ["sight", "food", "stay", "tour", "transit", "flight"];
 const PLACES = ["sight", "food", "stay"];
@@ -102,7 +102,8 @@ function collect(plan, only) {
     t.refs.push({ obj, ...ref, kind });
   };
   for (const d of plan.days) for (const it of d.items) {
-    if (!PRICED.includes(it.kind) || skipItem(it) || !ok(it)) continue;
+    // полетите в програмата се проверяват по линиите на летищата (routeCheck), не като места в OSM/Wikivoyage
+    if (!PRICED.includes(it.kind) || it.kind === "flight" || skipItem(it) || !ok(it)) continue;
     add(it, { type: "item", day: d }, it.kind, placeNames(it), d.city, d.code, d.date, it.lat, it.lon);
   }
   for (const s of plan.stops || []) for (const h of s.stay || []) {

@@ -25,7 +25,7 @@ let DICT = {};
 export async function loadLang() {
   document.documentElement.lang = LANG;
   if (LANG === "bg") return;
-  try { DICT = (await import(`./i18n/${LANG}.js?v=2026-12-09`)).default || {}; }
+  try { DICT = (await import(`./i18n/${LANG}.js?v=2026-12-11`)).default || {}; }
   catch (e) { console.error("i18n:", e); DICT = {}; }
 }
 

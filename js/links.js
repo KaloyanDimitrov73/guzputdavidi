@@ -1,5 +1,5 @@
-import { enc } from "./util.js?v=2026-12-09";
-import { t, LANG, locale } from "./i18n.js?v=2026-12-09";
+import { enc } from "./util.js?v=2026-12-11";
+import { t, LANG, locale } from "./i18n.js?v=2026-12-11";
 
 // ---- which services actually cover which countries (avoids links that end in errors / empty results) ----
 export const EUROPE = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IS","IE","IT","LV","LT","LU","MT","NL","NO","PL","PT","RO","SK","SI","ES","SE","CH","GB","AL","BA","ME","MK","RS","TR","MD","UA","XK","LI","MC","SM","AD","VA"];

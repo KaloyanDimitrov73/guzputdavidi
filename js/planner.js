@@ -1,8 +1,8 @@
-import { countryName, parseDate, addDays, isoDate, haversineKm, parsePrice, toEUR, politeNominatim, enc, CURR, priceNow } from "./util.js?v=2026-12-09";
-import * as L from "./live.js?v=2026-12-09";
-import { t as T, LANG } from "./i18n.js?v=2026-12-09";   // „t“ е заето (час в програмата)
-import { wvPage, parseListings, parseCities, parseDistricts, parseItineraries, wvUrl, closedDays, sightKind, stayKind, discountHints } from "./wikivoyage.js?v=2026-12-09";
-import { flightSearchLinks, connectionLinks, estFlightPrice, FALLBACK_AIRLINES, stayLinks, placeLinks, directionsUrl, carRentalLinks, transitLinks, tourLinks, foodLinks, itineraryRefs, localTransportLinks, travellerReports } from "./links.js?v=2026-12-09";
+import { countryName, parseDate, addDays, isoDate, haversineKm, parsePrice, toEUR, politeNominatim, enc, CURR, priceNow } from "./util.js?v=2026-12-11";
+import * as L from "./live.js?v=2026-12-11";
+import { t as T, LANG } from "./i18n.js?v=2026-12-11";   // „t“ е заето (час в програмата)
+import { wvPage, parseListings, parseCities, parseDistricts, parseItineraries, wvUrl, closedDays, sightKind, stayKind, discountHints } from "./wikivoyage.js?v=2026-12-11";
+import { flightSearchLinks, connectionLinks, estFlightPrice, FALLBACK_AIRLINES, stayLinks, placeLinks, directionsUrl, carRentalLinks, transitLinks, tourLinks, foodLinks, itineraryRefs, localTransportLinks, travellerReports } from "./links.js?v=2026-12-11";
 
 const enName = new Intl.DisplayNames(["en"], { type: "region" });
 const SIGHT_HOURS = { museum: 2, castle: 2, religious: 1, history: 1.5, nature: 2, view: 1, beach: 3, market: 1.5, entertainment: 2, other: 1.5 };
@@ -593,28 +593,39 @@ function sightTierBonus(s, budget) {
   return tier === "mid" ? 0.3 : 0;
 }
 
-// Timeline items for one flight leg: direct, or each segment of a connection + the layover. Times are local.
+// Timeline items for one flight leg — the SAME data as in the "Полети" tab: a connection (each segment + the layover),
+// a direct line confirmed by the airport route tables, or an explicit "no flight found" (no invented direct flight).
+// Times are local and indicative (the route tables have no timetables) — exact times/prices are in the search links.
 function flightItems(fl, f, destLabel) {
-  const n = f.travellers.length;
   const priceNote = T("Цена: ≈ {price} € на човек в едната посока — ОЦЕНКА по разстояние и избрания клас; точната цена е в линковете.", { price: fl.priceEst });
   const tz = (m) => (m >= 1440 ? " " + T("(+1 ден)") : "");
+  const airLinks = (list, max = 4) => (list || []).slice(0, max).map((a) => ({ label: a.name, url: a.url }));
   const c = fl.connections?.[0];
   if (c) {
     const out = [];
     c.segs.forEach((sg, i) => {
-      out.push({ time: sg.dep, end: sg.arr, kind: "flight", title: T("Полет {i}/{n}: {from} → {to}", { i: i + 1, n: c.segs.length, from: sg.from, to: sg.to }), place: `${sg.fromName} → ${sg.toName}`,
+      out.push({ time: sg.dep, end: sg.arr, kind: "flight", flightStatus: "connection", title: T("Полет {i}/{n}: {from} → {to}", { i: i + 1, n: c.segs.length, from: sg.from, to: sg.to }), place: `${sg.fromName} → ${sg.toName}`,
         lat: i ? c.hub.lat : fl.fromAirports[0]?.lat, lon: i ? c.hub.lon : fl.fromAirports[0]?.lon,
-        note: T("≈ {h} ч {m} мин, {km} км. Авиокомпании по линията: {airlines}. Кацане {arr}{tz} местно време.", { h: Math.floor(sg.min / 60), m: sg.min % 60, km: sg.km, airlines: sg.airlines.map((a) => a.name).join(", ") || "—", arr: fmtHM(sg.arr), tz: tz(sg.arr) }) + (i === 0 ? " " + priceNote : ""),
-        priceEur: i === 0 ? fl.priceEst : null, estimated: i === 0, inTicket: i > 0, priceText: i === 0 ? T("оценка по разстояние") : T("включено в билета (отсечка 1)"), links: i === 0 ? c.links : [] });
+        note: T("≈ {h} ч {m} мин, {km} км. Авиокомпании по линията: {airlines}. Кацане {arr}{tz} местно време.", { h: Math.floor(sg.min / 60), m: sg.min % 60, km: sg.km, airlines: sg.airlines.map((a) => a.name).join(", ") || "—", arr: fmtHM(sg.arr), tz: tz(sg.arr) }) + " " + T("Часовете са примерни.") + (i === 0 ? " " + priceNote : ""),
+        priceEur: i === 0 ? fl.priceEst : null, estimated: i === 0, inTicket: i > 0, priceText: i === 0 ? T("оценка по разстояние") : T("включено в билета (отсечка 1)"),
+        links: [...airLinks(sg.airlines), ...(i === 0 ? c.links : [])] });
       if (i < c.segs.length - 1) out.push({ time: sg.arr, end: sg.arr + c.layover, kind: "transit", title: T("Прекачване в {hub} ({h} ч {m} мин)", { hub: c.hub.iata, h: Math.floor(c.layover / 60), m: c.layover % 60 }), place: c.hub.name, inTicket: true, note: T("Проверете дали багажът е чекиран до крайната дестинация и дали е нужна транзитна виза.") });
     });
     return out;
   }
-  return [{ time: fl.dep, end: fl.arr, kind: "flight", title: T("Полет {from} → {to}", { from: fl.viaAirport?.iata || fl.fromAirports[0]?.iata || fl.fromLabel, to: fl.toAirports[0]?.iata || destLabel }),
-    place: `${fl.viaAirport?.name || fl.fromAirports[0]?.name || fl.fromLabel} → ${fl.toAirports[0]?.name || destLabel}`, lat: fl.toAirports[0]?.lat, lon: fl.toAirports[0]?.lon,
-    note: T("Директен полет ≈ {h} ч {m} мин, {km} км.", { h: Math.floor(fl.estMinutes / 60), m: fl.estMinutes % 60, km: fl.km }) + " "
-      + (fl.tzShift ? T("Часовете са по местно време (часова разлика {shift} ч); кацане {arr}{tz}.", { shift: `${fl.tzShift > 0 ? "+" : ""}${fl.tzShift / 60}`, arr: fmtHM(fl.arr), tz: tz(fl.arr) }) : T("Часовете са по местно време; кацане {arr}{tz}.", { arr: fmtHM(fl.arr), tz: tz(fl.arr) })) + " " + priceNote,
-    priceEur: fl.priceEst, estimated: true, priceText: T("оценка по разстояние"), links: fl.links.slice(0, 2) }];
+  const from = fl.viaAirport?.iata || fl.fromAirports[0]?.iata || fl.fromLabel, to = fl.toAirports[0]?.iata || destLabel;
+  const place = `${fl.viaAirport?.name || fl.fromAirports[0]?.name || fl.fromLabel} → ${fl.toAirports[0]?.name || destLabel}`;
+  const times = fl.tzShift ? T("Часовете са по местно време (часова разлика {shift} ч); кацане {arr}{tz}.", { shift: `${fl.tzShift > 0 ? "+" : ""}${fl.tzShift / 60}`, arr: fmtHM(fl.arr), tz: tz(fl.arr) }) : T("Часовете са по местно време; кацане {arr}{tz}.", { arr: fmtHM(fl.arr), tz: tz(fl.arr) });
+  if (fl.routeAware) {
+    return [{ time: fl.dep, end: fl.arr, kind: "flight", flightStatus: "direct", title: T("Полет {from} → {to}", { from, to }), place, lat: fl.toAirports[0]?.lat, lon: fl.toAirports[0]?.lon,
+      note: T("Директна линия (по таблиците с линии на летищата в Уикипедия): {airlines}.", { airlines: fl.airlines.map((a) => a.name).join(", ") }) + " "
+        + T("Директен полет ≈ {h} ч {m} мин, {km} км.", { h: Math.floor(fl.estMinutes / 60), m: fl.estMinutes % 60, km: fl.km }) + " " + times + " " + T("Часовете са примерни.") + " " + priceNote,
+      priceEur: fl.priceEst, estimated: true, priceText: T("оценка по разстояние"), links: [...airLinks(fl.airlines), ...fl.links.slice(0, 2)] }];
+  }
+  // Нито директна линия, нито връзка през хъб в данните → казваме го изрично (без измислен „директен полет“).
+  return [{ time: fl.dep, end: fl.arr, kind: "flight", flightStatus: "none", title: T("Полет {from} → {to} — не е намерен в данните", { from, to }), place, lat: fl.toAirports[0]?.lat, lon: fl.toAirports[0]?.lon,
+    note: T("Не е намерен директен полет, нито връзка през голямо летище-хъб в данните за линиите (Уикипедия). Часът и цената са само ориентир за планиране — проверете в търсачките дали и как може да се лети.") + " " + times,
+    priceEur: fl.priceEst, estimated: true, priceText: T("ориентир — полетът не е потвърден"), links: fl.links.slice(0, 3) }];
 }
 const fmtHM = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m % 60)).padStart(2, "0")}`;
 

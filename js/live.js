@@ -1,5 +1,5 @@
-import { fetchJSON, politeNominatim, enc, FX, INFL, haversineKm, isoDate, parseDate, addDays, PROXY, toEUR, countryName } from "./util.js?v=2026-12-09";
-import { t, LANG } from "./i18n.js?v=2026-12-09";
+import { fetchJSON, politeNominatim, enc, FX, INFL, haversineKm, isoDate, parseDate, addDays, PROXY, toEUR, countryName } from "./util.js?v=2026-12-11";
+import { t, LANG } from "./i18n.js?v=2026-12-11";
 
 export const SCHENGEN = ["AT","BE","BG","HR","CZ","DK","EE","FI","FR","DE","GR","HU","IS","IT","LV","LI","LT","LU","MT","NL","NO","PL","PT","RO","SK","SI","ES","SE","CH"];
 export const EU_EEA_CH = ["AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","IS","LI","NO","CH"];
@@ -327,7 +327,7 @@ async function resolveAirlines(found) {
   for (const r of rows) if (!byTitle.has(r.title)) byTitle.set(r.title, r);
   return titles.map((t) => {
     const r = byTitle.get(t) || {};
-    return { name: r.aLabel && !/^Q\d+$/.test(r.aLabel) ? r.aLabel : t, url: r.site || `https://en.wikipedia.org/wiki/${enc(t)}`, lowCost: r.lowcost === "true", seasonal: found.get(t).seasonal };
+    return { name: r.aLabel && !/^Q\d+$/.test(r.aLabel) ? r.aLabel : t, wiki: t, url: r.site || `https://en.wikipedia.org/wiki/${enc(t)}`, lowCost: r.lowcost === "true", seasonal: found.get(t).seasonal };
   });
 }
 
@@ -335,6 +335,43 @@ async function resolveAirlines(found) {
 export async function airlinesOnRoute(originAirport, destAirports, destCity) {
   const routes = await airportRoutes(originAirport.wiki);
   return resolveAirlines(matchRoutes(routes, routeKeys(destCity, destAirports)));
+}
+
+// Проверка на един полет (напр. предложен от AI) по онлайн данни: кои авиокомпании летят директно летище → летище
+// според таблиците „Airlines and destinations“ в английската Уикипедия. from/to: { iata, lat?, lon? }.
+// → { from, to, airlines: [...] } или null, ако летищата не могат да се определят / страницата не може да се прочете.
+async function airportByIata(iata) {
+  if (!/^[A-Z]{3}$/.test(iata || "")) return null;
+  const rows = await sparql(`SELECT ?coord WHERE { ?a wdt:P238 "${iata}"; wdt:P625 ?coord } LIMIT 1`);
+  const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(rows[0]?.coord || "");
+  return m ? { iata, lat: +m[2], lon: +m[1] } : null;
+}
+const routeMemo = new Map();   // една проверка на линия за сесията (Wikidata ограничава много паралелни заявки)
+export function routeCheck(from, to) {
+  const k = `${from?.iata || from?.lat}|${to?.iata || to?.lat}`;
+  if (!routeMemo.has(k)) routeMemo.set(k, routeCheckRaw(from, to).catch((e) => { routeMemo.delete(k); throw e; }));
+  return routeMemo.get(k);
+}
+async function routeCheckRaw(from, to) {
+  const locate = async (p) => (p?.lat != null && isFinite(p.lat) && p?.lon != null ? p : await airportByIata(p?.iata).catch(() => null));
+  const [fp, tp] = await Promise.all([locate(from), locate(to)]);
+  if (!fp || !tp) return null;
+  const [fa, ta] = await Promise.all([airportsNear(fp.lat, fp.lon, 60), airportsNear(tp.lat, tp.lon, 60)]);
+  const a = fa.find((x) => x.iata === from?.iata) || (from?.iata ? null : fa[0]);
+  const dest = ta.filter((x) => x.iata === to?.iata);
+  const dests = dest.length ? dest : to?.iata ? [] : ta.slice(0, 1);
+  if (!a || !dests.length) return null;
+  const routes = await airportRoutes(a.wiki);
+  if (!routes.length) return null;   // няма таблица с линии → не може да се провери
+  return { from: a, to: dests[0], airlines: await resolveAirlines(matchRoutes(routes, routeKeys("", dests))) };
+}
+// Дали името на авиокомпанията (от AI) съвпада с някоя от списъка (имената се сравняват без „Airlines“, „Air“ и т.н.).
+const airKey = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/\b(airlines?|airways|air ?lines|aviation|group|international|s\.?a\.?|ag|plc|jsc)\b/g, " ").replace(/[^a-z0-9а-яё]+/g, " ").trim();
+export function airlineMatch(name, list) {
+  const k = airKey(name);
+  if (!k) return null;
+  return (list || []).find((a) => [a.name, a.wiki].some((n) => { const m = airKey(n); return m && (m === k || m.startsWith(k + " ") || k.startsWith(m + " ") || m.replace(/ /g, "") === k.replace(/ /g, "")); })) || null;
 }
 
 // Other airports of the same city, so that e.g. Pegasus (Istanbul–Sabiha) is not listed for Istanbul Airport.

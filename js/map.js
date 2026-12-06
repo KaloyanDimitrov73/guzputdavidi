@@ -1,7 +1,7 @@
-import { esc, fmtTime, money, googleImages, googleSearch, gmapsSearch, hostOf, isWikimedia, locText, t } from "./util.js?v=2026-12-09";
-import { LANG } from "./i18n.js?v=2026-12-09";
-import { entityMedia, commonsMedia } from "./live.js?v=2026-12-09";
-import { imageSearch, picsStrip } from "./pics.js?v=2026-12-09";
+import { esc, fmtTime, money, googleImages, googleSearch, gmapsSearch, hostOf, isWikimedia, locText, t } from "./util.js?v=2026-12-11";
+import { LANG } from "./i18n.js?v=2026-12-11";
+import { entityMedia, commonsMedia } from "./live.js?v=2026-12-11";
+import { imageSearch, picsStrip } from "./pics.js?v=2026-12-11";
 
 const KIND_COLOR = { flight: "#6b4fbb", transit: "#2a7ab0", car: "#2a7ab0", sight: "#c2410c", food: "#15803d", stay: "#0b6e69", tour: "#a16207", free: "#6b7280" };
 const DAY_COLORS = ["#c2410c", "#2563eb", "#15803d", "#9333ea", "#b45309", "#0891b2", "#be123c", "#4d7c0f"];

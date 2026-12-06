@@ -1,6 +1,6 @@
 // Detailed day-by-day financial report of the itinerary (live or AI), opened in a print-ready window.
-import { esc, fmtDate, fmtTime, CURR, fromEUR, fmtAmt, FX, countryName } from "./util.js?v=2026-12-09";
-import { t, LANG, LANGS, locale } from "./i18n.js?v=2026-12-09";
+import { esc, fmtDate, fmtTime, CURR, fromEUR, fmtAmt, FX, countryName } from "./util.js?v=2026-12-11";
+import { t, LANG, LANGS, locale } from "./i18n.js?v=2026-12-11";
 
 const KIND = { flight: "Полет", transit: "Транспорт", car: "Гориво", sight: "Вход", food: "Храна", stay: "Настаняване", tour: "Гид/тур", free: "—" };
 const PRICED_KINDS = ["flight", "transit", "car", "sight", "food", "stay", "tour"];
